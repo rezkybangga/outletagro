@@ -170,8 +170,13 @@ func (s *Server) Bootstrap(c *gin.Context) {
 		users = make([]models.User, 0)
 	}
 
+	dbEngine := "SQLite Go"
+	if s.Store.IsPostgres() {
+		dbEngine = "Neon PostgreSQL"
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"user":       u,
+		"dbEngine":   dbEngine,
 		"categories": categories,
 		"settings": gin.H{
 			"receiptWidth": s.Store.GetSetting("receipt_width", "42"),

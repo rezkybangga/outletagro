@@ -253,6 +253,8 @@ async function loadBootstrap() {
   state.danaTaktisRecords = data.danaTaktisRecords || {};
   state.users = data.users || [];
   state.settings = data.settings || { receiptWidth: '42', receiptTheme: 'standard' };
+  const dbEl = document.getElementById('dbEngineText');
+  if (dbEl && data.dbEngine) dbEl.textContent = data.dbEngine;
   if (!state.settings.receiptTheme) state.settings.receiptTheme = 'standard';
 
   document.documentElement.style.setProperty('--rcpt-w', `${state.settings.receiptWidth || '42'}mm`);

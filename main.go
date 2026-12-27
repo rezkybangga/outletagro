@@ -10,6 +10,15 @@ import (
 	"outletagro/internal/server"
 )
 
+func firstNonEmpty(keys ...string) string {
+	for _, k := range keys {
+		if v := os.Getenv(k); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func main() {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -17,12 +26,16 @@ func main() {
 	}
 
 	isVercel := os.Getenv("VERCEL") != ""
+	dbURL := firstNonEmpty("DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL", "STORAGE_DATABASE_URL", "STORAGE_POSTGRES_URL")
 
 	var (
 		store *db.Store
 		err   error
 	)
-	if isVercel {
+	if dbURL != "" {
+		log.Printf("Connecting to PostgreSQL database...")
+		store, err = db.OpenPostgres(dbURL, data.SeedBackupJSON)
+	} else if isVercel {
 		dbPath := filepath.Join(os.TempDir(), "outlet_agro.db")
 		store, err = db.OpenWithSeedBytes(dbPath, data.SeedBackupJSON)
 	} else {
@@ -35,7 +48,7 @@ func main() {
 
 	r := server.NewRouter(store, !isVercel)
 
-	log.Printf("Outlet Agro (Go + NobleUI) running on :%s (vercel=%v)", port, isVercel)
+	log.Printf("Outlet Agro (Go + NobleUI) running on :%s (vercel=%v, postgres=%v)", port, isVercel, store.IsPostgres())
 	if err := r.Run(":" + port); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
