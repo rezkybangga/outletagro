@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -57,6 +58,22 @@ func (s *Server) RequireAuth() gin.HandlerFunc {
 			return
 		}
 		c.Set("user", u)
+		c.Next()
+	}
+}
+
+func (s *Server) RequireAdmin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, exists := c.Get("user")
+		if !exists {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Silakan login terlebih dahulu"})
+			return
+		}
+		u := raw.(models.User)
+		if u.Role != "admin" {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Akses ditolak: khusus Admin"})
+			return
+		}
 		c.Next()
 	}
 }
@@ -114,23 +131,8 @@ func (s *Server) Me(c *gin.Context) {
 }
 
 func (s *Server) Bootstrap(c *gin.Context) {
-	u, _ := c.Get("user")
+	u := c.MustGet("user").(models.User)
 	products, err := s.Store.ListProducts()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	txs, err := s.Store.ListTransactions()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	dk, err := s.Store.ListDanaKeuangan()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	dt, err := s.Store.ListDanaTaktis()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -139,6 +141,35 @@ func (s *Server) Bootstrap(c *gin.Context) {
 	if err != nil || len(categories) == 0 {
 		categories = models.FixedCategories
 	}
+
+	var txs []models.Transaction
+	var dk []models.DanaKeuanganEntry
+	dt := make(map[string]models.DanaTaktisRecord)
+	var users []models.User
+
+	if u.Role == "admin" {
+		txs, err = s.Store.ListTransactions()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		dk, err = s.Store.ListDanaKeuangan()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		dt, err = s.Store.ListDanaTaktis()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		users, _ = s.Store.ListUsers()
+	} else {
+		txs = make([]models.Transaction, 0)
+		dk = make([]models.DanaKeuanganEntry, 0)
+		users = make([]models.User, 0)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"user":       u,
 		"categories": categories,
@@ -149,7 +180,170 @@ func (s *Server) Bootstrap(c *gin.Context) {
 		"transactions":      txs,
 		"danaKeuangan":      dk,
 		"danaTaktisRecords": dt,
+		"users":             users,
 	})
+}
+
+// --- User Management & Self Profile ---
+
+func (s *Server) ListUsers(c *gin.Context) {
+	users, err := s.Store.ListUsers()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"users": users})
+}
+
+func (s *Server) CreateUser(c *gin.Context) {
+	var req struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Role     string `json:"role"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
+		return
+	}
+	req.Email = strings.TrimSpace(req.Email)
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Email == "" || req.Name == "" || len(req.Password) < 4 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama, email, dan password (minimal 4 karakter) wajib diisi"})
+		return
+	}
+	if req.Role != "admin" && req.Role != "kasir" {
+		req.Role = "kasir"
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+		return
+	}
+	created, err := s.Store.CreateUser(req.Email, req.Name, req.Role, string(hash))
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			c.JSON(http.StatusConflict, gin.H{"error": "Email sudah terdaftar"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	users, _ := s.Store.ListUsers()
+	c.JSON(http.StatusOK, gin.H{"user": created, "users": users})
+}
+
+func (s *Server) UpdateUser(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID user tidak valid"})
+		return
+	}
+	var req struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Role     string `json:"role"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
+		return
+	}
+	req.Email = strings.TrimSpace(req.Email)
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Email == "" || req.Name == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama dan email wajib diisi"})
+		return
+	}
+	if req.Role != "admin" && req.Role != "kasir" {
+		req.Role = "kasir"
+	}
+	var passHash string
+	if strings.TrimSpace(req.Password) != "" {
+		if len(req.Password) < 4 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Password minimal 4 karakter"})
+			return
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+			return
+		}
+		passHash = string(h)
+	}
+	updated, err := s.Store.UpdateUser(id, req.Email, req.Name, req.Role, passHash)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			c.JSON(http.StatusConflict, gin.H{"error": "Email sudah digunakan user lain"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	users, _ := s.Store.ListUsers()
+	c.JSON(http.StatusOK, gin.H{"user": updated, "users": users})
+}
+
+func (s *Server) DeleteUser(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID user tidak valid"})
+		return
+	}
+	me := c.MustGet("user").(models.User)
+	if me.ID == id {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tidak bisa menghapus akun Anda sendiri"})
+		return
+	}
+	if err := s.Store.DeleteUser(id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	users, _ := s.Store.ListUsers()
+	c.JSON(http.StatusOK, gin.H{"ok": true, "users": users})
+}
+
+func (s *Server) UpdateSelfProfile(c *gin.Context) {
+	me := c.MustGet("user").(models.User)
+	var req struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
+		return
+	}
+	req.Email = strings.TrimSpace(req.Email)
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Email == "" || req.Name == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama dan email wajib diisi"})
+		return
+	}
+	var passHash string
+	if strings.TrimSpace(req.Password) != "" {
+		if len(req.Password) < 4 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Password minimal 4 karakter"})
+			return
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengenkripsi password"})
+			return
+		}
+		passHash = string(h)
+	}
+	// Preserve existing role (kasir cannot escalate to admin)
+	updated, err := s.Store.UpdateUser(me.ID, req.Email, req.Name, me.Role, passHash)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			c.JSON(http.StatusConflict, gin.H{"error": "Email sudah digunakan user lain"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": updated})
 }
 
 func (s *Server) VerifyAdminPIN(c *gin.Context) {

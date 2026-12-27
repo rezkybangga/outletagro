@@ -43,28 +43,39 @@ func NewRouter(store *db.Store, useDiskAssets bool) *gin.Engine {
 		auth.Use(srv.RequireAuth())
 		{
 			auth.GET("/bootstrap", srv.Bootstrap)
-			auth.POST("/admin/verify-pin", srv.VerifyAdminPIN)
-			auth.PUT("/settings", srv.UpdateSettings)
-
-			auth.POST("/categories", srv.CreateCategory)
-			auth.DELETE("/categories/:name", srv.DeleteCategory)
-
-			auth.POST("/products", srv.UpsertProduct)
-			auth.DELETE("/products/:id", srv.DeleteProduct)
-
+			auth.PUT("/profile", srv.UpdateSelfProfile)
 			auth.POST("/transactions", srv.CreateTransaction)
-			auth.POST("/transactions/:id/settle", srv.SettleTransaction)
-			auth.DELETE("/transactions/:id", srv.DeleteTransaction)
 
-			auth.POST("/dana-keuangan", srv.CreateDanaKeuangan)
-			auth.DELETE("/dana-keuangan/:id", srv.DeleteDanaKeuangan)
+			admin := auth.Group("")
+			admin.Use(srv.RequireAdmin())
+			{
+				admin.POST("/admin/verify-pin", srv.VerifyAdminPIN)
+				admin.PUT("/settings", srv.UpdateSettings)
 
-			auth.POST("/dana-taktis", srv.SaveDanaTaktis)
+				admin.GET("/users", srv.ListUsers)
+				admin.POST("/users", srv.CreateUser)
+				admin.PUT("/users/:id", srv.UpdateUser)
+				admin.DELETE("/users/:id", srv.DeleteUser)
 
-			auth.GET("/backup", srv.ExportBackup)
-			auth.POST("/restore", srv.RestoreBackup)
-			auth.GET("/reports/daily-pdf", srv.ExportDailyPDF)
-			auth.GET("/reports/monthly-pdf", srv.ExportMonthlyPDF)
+				admin.POST("/categories", srv.CreateCategory)
+				admin.DELETE("/categories/:name", srv.DeleteCategory)
+
+				admin.POST("/products", srv.UpsertProduct)
+				admin.DELETE("/products/:id", srv.DeleteProduct)
+
+				admin.POST("/transactions/:id/settle", srv.SettleTransaction)
+				admin.DELETE("/transactions/:id", srv.DeleteTransaction)
+
+				admin.POST("/dana-keuangan", srv.CreateDanaKeuangan)
+				admin.DELETE("/dana-keuangan/:id", srv.DeleteDanaKeuangan)
+
+				admin.POST("/dana-taktis", srv.SaveDanaTaktis)
+
+				admin.GET("/backup", srv.ExportBackup)
+				admin.POST("/restore", srv.RestoreBackup)
+				admin.GET("/reports/daily-pdf", srv.ExportDailyPDF)
+				admin.GET("/reports/monthly-pdf", srv.ExportMonthlyPDF)
+			}
 		}
 	}
 

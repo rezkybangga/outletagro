@@ -80,8 +80,8 @@
 
       <div class="sidebar-body">
         <ul class="nav">
-          <li class="nav-category">MAIN</li>
-          <li class="nav-item active" data-view="dashboard">
+          <li class="nav-category admin-only">MAIN</li>
+          <li class="nav-item active admin-only" data-view="dashboard">
             <a class="nav-link" onclick="switchView('dashboard')">
               <i data-lucide="box" class="link-icon"></i>
               <span class="link-title">Dashboard</span>
@@ -95,22 +95,22 @@
               <span class="link-title">Kasir / Transaksi</span>
             </a>
           </li>
-          <li class="nav-item" data-view="pending">
+          <li class="nav-item admin-only" data-view="pending">
             <a class="nav-link" onclick="switchView('pending')">
               <i data-lucide="clock" class="link-icon"></i>
               <span class="link-title">Pesanan Belum Bayar</span>
               <span class="nav-badge" id="sidebarPendingBadge">0</span>
             </a>
           </li>
-          <li class="nav-item" data-view="katalog">
+          <li class="nav-item admin-only" data-view="katalog">
             <a class="nav-link" onclick="switchView('katalog')">
               <i data-lucide="package" class="link-icon"></i>
               <span class="link-title">Katalog Produk</span>
             </a>
           </li>
 
-          <li class="nav-category">LAPORAN &amp; REKAP</li>
-          <li class="nav-item" id="navGroupRekap">
+          <li class="nav-category admin-only">LAPORAN &amp; REKAP</li>
+          <li class="nav-item admin-only" id="navGroupRekap">
             <a class="nav-link" aria-expanded="true" onclick="toggleSubmenu(this, 'submenuRekap')">
               <i data-lucide="bar-chart-2" class="link-icon"></i>
               <span class="link-title">Rekapitulasi</span>
@@ -122,25 +122,39 @@
             </ul>
           </li>
 
-          <li class="nav-category">ADMIN KHUSUS</li>
-          <li class="nav-item" data-view="taktis">
+          <li class="nav-category admin-only">ADMIN KHUSUS</li>
+          <li class="nav-item admin-only" data-view="taktis">
             <a class="nav-link" onclick="requestAdminView('taktis')">
               <i data-lucide="lock" class="link-icon"></i>
               <span class="link-title">Alokasi Setoran</span>
             </a>
           </li>
-          <li class="nav-item" data-view="keuangan">
+          <li class="nav-item admin-only" data-view="keuangan">
             <a class="nav-link" onclick="requestAdminView('keuangan')">
               <i data-lucide="briefcase" class="link-icon"></i>
               <span class="link-title">Kas Keuangan</span>
             </a>
           </li>
 
-          <li class="nav-category">SISTEM</li>
-          <li class="nav-item" data-view="sistem">
+          <li class="nav-category admin-only">SISTEM</li>
+          <li class="nav-item admin-only" data-view="users">
+            <a class="nav-link" onclick="switchView('users')">
+              <i data-lucide="users" class="link-icon"></i>
+              <span class="link-title">Manajemen User</span>
+            </a>
+          </li>
+          <li class="nav-item admin-only" data-view="sistem">
             <a class="nav-link" onclick="switchView('sistem')">
               <i data-lucide="database" class="link-icon"></i>
               <span class="link-title">Backup &amp; Printer</span>
+            </a>
+          </li>
+
+          <li class="nav-category">AKUN</li>
+          <li class="nav-item">
+            <a class="nav-link" onclick="openProfileModal()">
+              <i data-lucide="user-cog" class="link-icon"></i>
+              <span class="link-title">Profil &amp; Password</span>
             </a>
           </li>
         </ul>
@@ -180,7 +194,7 @@
           </div>
 
           <!-- Pending Notification Bell -->
-          <button class="icon-btn" onclick="switchView('pending')" title="Pesanan Belum Bayar">
+          <button class="icon-btn admin-only" onclick="switchView('pending')" title="Pesanan Belum Bayar">
             <i data-lucide="bell" style="width:19px;height:19px"></i>
             <span class="indicator-dot" id="notifPendingDot"></span>
           </button>
@@ -192,10 +206,15 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
               <li class="px-3 py-2 border-bottom">
-                <div class="fw-semibold small" id="userProfileName">Admin Outlet Agro</div>
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <span class="fw-semibold small" id="userProfileName">Admin Outlet Agro</span>
+                  <span class="badge badge-soft-primary" id="userProfileRole" style="font-size:10px">admin</span>
+                </div>
                 <div class="text-muted" style="font-size:12px" id="userProfileEmail">asmara.ridlo18@gmail.com</div>
               </li>
-              <li><a class="dropdown-item small py-2" href="#" onclick="switchView('sistem');return false;"><i data-lucide="settings" class="me-2" style="width:14px;height:14px"></i>Pengaturan &amp; Backup</a></li>
+              <li><a class="dropdown-item small py-2" href="#" onclick="openProfileModal();return false;"><i data-lucide="user-cog" class="me-2" style="width:14px;height:14px"></i>Profil &amp; Ubah Password</a></li>
+              <li class="admin-only"><a class="dropdown-item small py-2" href="#" onclick="switchView('users');return false;"><i data-lucide="users" class="me-2" style="width:14px;height:14px"></i>Manajemen User</a></li>
+              <li class="admin-only"><a class="dropdown-item small py-2" href="#" onclick="switchView('sistem');return false;"><i data-lucide="settings" class="me-2" style="width:14px;height:14px"></i>Pengaturan &amp; Backup</a></li>
               <li><a class="dropdown-item small py-2" href="#" onclick="printTestReceipt();return false;"><i data-lucide="printer" class="me-2" style="width:14px;height:14px"></i>Tes Struk Thermal</a></li>
               <li><hr class="dropdown-divider my-1"></li>
               <li><a class="dropdown-item small py-2 text-danger" href="#" onclick="handleLogout();return false;"><i data-lucide="log-out" class="me-2" style="width:14px;height:14px"></i>Keluar</a></li>
@@ -802,7 +821,38 @@
           </div>
         </section>
 
-        <!-- 9. BACKUP, RESTORE & PRINTER VIEW -->
+        <!-- 9. MANAJEMEN USER VIEW (ADMIN ONLY) -->
+        <section id="view-users" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Manajemen User</h4>
+              <p class="text-muted small mb-0">Kelola akun Admin (full akses) dan Kasir (hanya akses Kasir &amp; profil sendiri)</p>
+            </div>
+            <button class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" onclick="openAddUserModal()">
+              <i data-lucide="user-plus" style="width:15px;height:15px"></i> Tambah User
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Nama</th>
+                      <th>Email / Username</th>
+                      <th>Role</th>
+                      <th class="text-end">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usersTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. BACKUP, RESTORE & PRINTER VIEW -->
         <section id="view-sistem" class="app-view d-none">
           <div class="mb-3">
             <h4 class="fw-bold mb-1">Backup, Restore &amp; Pengaturan Printer</h4>
@@ -1032,6 +1082,80 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
             <button type="submit" class="btn btn-sm btn-primary px-3">Simpan Mutasi Kas</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== USER ADD/EDIT MODAL (ADMIN) ==================== -->
+  <div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="userModalTitle">Tambah User Baru</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="userForm" onsubmit="saveUser(event)">
+          <div class="modal-body">
+            <input type="hidden" id="editUserId">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Nama Lengkap</label>
+              <input type="text" id="editUserName" class="form-control" required placeholder="Misal: Kasir Shift Pagi">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Email / Username Login</label>
+              <input type="email" id="editUserEmail" class="form-control" required placeholder="kasir@outletagro.com">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Role Akses</label>
+              <select id="editUserRole" class="form-select" required>
+                <option value="kasir">Kasir (Hanya menu Kasir &amp; Profil sendiri)</option>
+                <option value="admin">Admin (Full Akses Semua Menu)</option>
+              </select>
+            </div>
+            <div class="mb-1">
+              <label class="form-label fw-medium" id="editUserPasswordLabel">Password</label>
+              <input type="password" id="editUserPassword" class="form-control" minlength="4" placeholder="Minimal 4 karakter...">
+              <div class="form-text small" id="editUserPasswordHelp">Wajib diisi saat membuat user baru.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3" id="btnSaveUser">Simpan User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SELF PROFILE & PASSWORD MODAL ==================== -->
+  <div class="modal fade" id="profileModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Profil &amp; Ubah Password Saya</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="profileForm" onsubmit="saveSelfProfile(event)">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Nama Lengkap</label>
+              <input type="text" id="selfName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Email / Username Login</label>
+              <input type="email" id="selfEmail" class="form-control" required>
+            </div>
+            <div class="mb-1">
+              <label class="form-label fw-medium">Password Baru (Opsional)</label>
+              <input type="password" id="selfPassword" class="form-control" minlength="4" placeholder="Kosongkan jika tidak ingin mengubah password">
+              <div class="form-text small">Isi minimal 4 karakter jika ingin mengganti password Anda.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3">Simpan Perubahan</button>
           </div>
         </form>
       </div>

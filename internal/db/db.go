@@ -215,6 +215,73 @@ func (s *Store) GetUserByEmail(email string) (*models.User, error) {
 	return u, nil
 }
 
+func (s *Store) GetUserByID(id int64) (*models.User, error) {
+	u := &models.User{}
+	err := s.DB.QueryRow(
+		`SELECT id, email, name, role, password_hash FROM users WHERE id = ?`,
+		id,
+	).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash)
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func (s *Store) ListUsers() ([]models.User, error) {
+	rows, err := s.DB.Query(`SELECT id, email, name, role, password_hash FROM users ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]models.User, 0)
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CreateUser(email, name, role, passwordHash string) (*models.User, error) {
+	res, err := s.DB.Exec(
+		`INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, ?, ?)`,
+		strings.TrimSpace(email), strings.TrimSpace(name), strings.TrimSpace(role), passwordHash,
+	)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	return s.GetUserByID(id)
+}
+
+func (s *Store) UpdateUser(id int64, email, name, role, passwordHash string) (*models.User, error) {
+	if passwordHash != "" {
+		_, err := s.DB.Exec(
+			`UPDATE users SET email = ?, name = ?, role = ?, password_hash = ? WHERE id = ?`,
+			strings.TrimSpace(email), strings.TrimSpace(name), strings.TrimSpace(role), passwordHash, id,
+		)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		_, err := s.DB.Exec(
+			`UPDATE users SET email = ?, name = ?, role = ? WHERE id = ?`,
+			strings.TrimSpace(email), strings.TrimSpace(name), strings.TrimSpace(role), id,
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return s.GetUserByID(id)
+}
+
+func (s *Store) DeleteUser(id int64) error {
+	_, err := s.DB.Exec(`DELETE FROM users WHERE id = ?`, id)
+	return err
+}
+
 func (s *Store) GetSetting(key, fallback string) string {
 	var val string
 	if err := s.DB.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&val); err != nil {

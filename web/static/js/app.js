@@ -6,6 +6,7 @@ const state = {
   transactions: [],
   danaKeuangan: [],
   danaTaktisRecords: {},
+  users: [],
   settings: { receiptWidth: '42' },
   currentView: 'dashboard',
   selectedDate: new Date().toISOString().slice(0, 10),
@@ -94,6 +95,9 @@ function toggleSubmenu(linkEl, menuId) {
 }
 
 function switchView(viewName) {
+  if (state.user && state.user.role !== 'admin' && viewName !== 'kasir') {
+    viewName = 'kasir';
+  }
   state.currentView = viewName;
   document.querySelectorAll('.app-view').forEach(el => el.classList.add('d-none'));
   const target = document.getElementById(`view-${viewName}`);
@@ -123,9 +127,17 @@ function switchView(viewName) {
     case 'bulanan': renderBulanan(); break;
     case 'taktis': renderTaktis(); break;
     case 'keuangan': renderKeuangan(); break;
+    case 'users': renderUsers(); break;
     case 'sistem': renderSistem(); break;
   }
   lucide.createIcons();
+}
+
+function applyRoleVisibility() {
+  const isAdmin = state.user && state.user.role === 'admin';
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.classList.toggle('d-none', !isAdmin);
+  });
 }
 
 function requestAdminView(viewName) {
@@ -239,16 +251,14 @@ async function loadBootstrap() {
   state.transactions = data.transactions || [];
   state.danaKeuangan = data.danaKeuangan || [];
   state.danaTaktisRecords = data.danaTaktisRecords || {};
+  state.users = data.users || [];
   state.settings = data.settings || { receiptWidth: '42' };
 
   document.documentElement.style.setProperty('--rcpt-w', `${state.settings.receiptWidth || '42'}mm`);
   document.getElementById('rcptWidthSelect').value = state.settings.receiptWidth || '42';
 
-  if (state.user) {
-    document.getElementById('userProfileName').textContent = state.user.name || 'Admin';
-    document.getElementById('userProfileEmail').textContent = state.user.email || '';
-    document.getElementById('userAvatarInitial').textContent = (state.user.name || 'A')[0].toUpperCase();
-  }
+  updateProfileHeaderUI();
+  applyRoleVisibility();
 
   // Pick latest date with sales if today has none, so dashboard/rekap feels alive immediately
   const today = new Date().toISOString().slice(0, 10);
@@ -272,8 +282,21 @@ async function loadBootstrap() {
   populateCategorySelect();
   updatePendingBadges();
   initPosRows();
-  switchView(state.currentView || 'dashboard');
+  const initialView = (state.user && state.user.role !== 'admin') ? 'kasir' : (state.currentView || 'dashboard');
+  switchView(initialView);
   startSpeedtestMonitor();
+}
+
+function updateProfileHeaderUI() {
+  if (!state.user) return;
+  document.getElementById('userProfileName').textContent = state.user.name || 'User';
+  document.getElementById('userProfileEmail').textContent = state.user.email || '';
+  const roleEl = document.getElementById('userProfileRole');
+  if (roleEl) {
+    roleEl.textContent = (state.user.role || 'kasir').toUpperCase();
+    roleEl.className = `badge ${state.user.role === 'admin' ? 'badge-soft-primary' : 'badge-soft-info'}`;
+  }
+  document.getElementById('userAvatarInitial').textContent = (state.user.name || 'U')[0].toUpperCase();
 }
 
 function populateCategorySelect() {
@@ -1332,7 +1355,127 @@ async function deleteKasEntry(id) {
   }
 }
 
-// -------------------- 9. SISTEM, BACKUP & THERMAL RECEIPT --------------------
+// -------------------- 9. MANAJEMEN USER & SELF PROFILE --------------------
+function renderUsers() {
+  const tbody = document.getElementById('usersTableBody');
+  if (!tbody) return;
+  const list = state.users || [];
+  tbody.innerHTML = list.map(u => {
+    const isMe = state.user && state.user.id === u.id;
+    const roleBadge = u.role === 'admin'
+      ? `<span class="badge bg-primary">Admin</span>`
+      : `<span class="badge bg-info text-dark">Kasir</span>`;
+    return `<tr>
+      <td class="fw-medium">${esc(u.name)} ${isMe ? '<span class="badge badge-soft-success ms-1">Anda</span>' : ''}</td>
+      <td>${esc(u.email)}</td>
+      <td>${roleBadge}</td>
+      <td class="text-end">
+        <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditUserModal(${u.id})">Ubah / Password</button>
+        ${isMe ? '' : `<button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${u.id}, '${esc(u.name)}')">Hapus</button>`}
+      </td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="4" class="text-center text-muted py-4">Belum ada user.</td></tr>`;
+}
+
+function openAddUserModal() {
+  document.getElementById('userForm').reset();
+  document.getElementById('editUserId').value = '';
+  document.getElementById('editUserRole').value = 'kasir';
+  document.getElementById('editUserPassword').required = true;
+  document.getElementById('userModalTitle').textContent = 'Tambah User Baru';
+  document.getElementById('editUserPasswordHelp').textContent = 'Wajib diisi (minimal 4 karakter).';
+  document.getElementById('btnSaveUser').textContent = '+ Simpan User';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
+}
+
+function openEditUserModal(id) {
+  const u = (state.users || []).find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('editUserId').value = u.id;
+  document.getElementById('editUserName').value = u.name;
+  document.getElementById('editUserEmail').value = u.email;
+  document.getElementById('editUserRole').value = u.role;
+  document.getElementById('editUserPassword').value = '';
+  document.getElementById('editUserPassword').required = false;
+  document.getElementById('userModalTitle').textContent = `Ubah User: ${u.name}`;
+  document.getElementById('editUserPasswordHelp').textContent = 'Kosongkan jika tidak ingin mengubah password.';
+  document.getElementById('btnSaveUser').textContent = 'Simpan Perubahan';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
+}
+
+async function saveUser(e) {
+  e.preventDefault();
+  const id = document.getElementById('editUserId').value;
+  const payload = {
+    name: document.getElementById('editUserName').value.trim(),
+    email: document.getElementById('editUserEmail').value.trim(),
+    role: document.getElementById('editUserRole').value,
+    password: document.getElementById('editUserPassword').value,
+  };
+  try {
+    const res = id
+      ? await apiFetch(`/api/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+      : await apiFetch('/api/users', { method: 'POST', body: JSON.stringify(payload) });
+    state.users = res.users || state.users;
+    if (state.user && res.user && state.user.id === res.user.id) {
+      state.user = res.user;
+      updateProfileHeaderUI();
+    }
+    bootstrap.Modal.getInstance(document.getElementById('userModal'))?.hide();
+    renderUsers();
+    showToast(id ? 'Data user diperbarui' : 'User baru berhasil ditambahkan', 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+async function deleteUser(id, name) {
+  if (!confirm(`Hapus user "${name}"?`)) return;
+  try {
+    const res = await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
+    state.users = res.users || [];
+    renderUsers();
+    showToast(`User "${name}" dihapus`, 'secondary');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+function openProfileModal() {
+  if (!state.user) return;
+  document.getElementById('selfName').value = state.user.name || '';
+  document.getElementById('selfEmail').value = state.user.email || '';
+  document.getElementById('selfPassword').value = '';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('profileModal')).show();
+}
+
+async function saveSelfProfile(e) {
+  e.preventDefault();
+  const payload = {
+    name: document.getElementById('selfName').value.trim(),
+    email: document.getElementById('selfEmail').value.trim(),
+    password: document.getElementById('selfPassword').value,
+  };
+  try {
+    const res = await apiFetch('/api/profile', { method: 'PUT', body: JSON.stringify(payload) });
+    if (res.user) {
+      state.user = res.user;
+      updateProfileHeaderUI();
+      if (localStorage.getItem('outlet_agro_remember_email')) {
+        localStorage.setItem('outlet_agro_remember_email', res.user.email);
+      }
+      const idx = (state.users || []).findIndex(u => u.id === res.user.id);
+      if (idx >= 0) state.users[idx] = res.user;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
+    if (state.currentView === 'users') renderUsers();
+    showToast('Profil & password Anda berhasil diperbarui', 'success');
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
+// -------------------- 10. SISTEM, BACKUP & THERMAL RECEIPT --------------------
 function renderSistem() {
   document.getElementById('dbStatsInfo').textContent =
     `Total data aktif: ${state.products.length} produk, ${state.transactions.length} transaksi, ${state.danaKeuangan.length} mutasi kas, ${Object.keys(state.danaTaktisRecords).length} rekap setoran.`;
