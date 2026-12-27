@@ -71,10 +71,11 @@ html, body {
   min-height: 100vh;
 }
 
-/* ---------- Auth Screen ---------- */
+/* ---------- Auth Screen (Minimal Modern Elegant) ---------- */
 .auth-wrapper {
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   background: var(--app-bg);
@@ -83,27 +84,49 @@ html, body {
 
 .auth-card {
   width: 100%;
-  max-width: 820px;
+  max-width: 410px;
   background: var(--surface-bg);
   border: 1px solid var(--card-border);
-  border-radius: 6px;
-  box-shadow: var(--card-shadow);
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 300px 1fr;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.07);
+  padding: 36px 34px 32px;
+  position: relative;
 }
 
-.auth-side-panel {
-  background: linear-gradient(155deg, #6571ff 0%, #3d48c9 55%, #192268 100%);
-  color: #ffffff;
-  padding: 36px 28px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+[data-bs-theme="dark"] .auth-card {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
-.auth-form-panel {
-  padding: 38px 36px;
+.auth-brand {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--brand-primary-text);
+  line-height: 1.1;
+}
+
+.auth-brand span {
+  font-weight: 300;
+  color: var(--primary);
+}
+
+.auth-card .form-control {
+  padding: 10px 13px;
+  border-radius: 8px;
+}
+
+.auth-card .btn-primary {
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.auth-footer-note {
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 /* ---------- Main Wrapper & Sidebar ---------- */

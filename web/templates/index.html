@@ -15,52 +15,42 @@
   <!-- ==================== LOGIN SCREEN ==================== -->
   <div id="authScreen" class="auth-wrapper d-none">
     <div class="auth-card">
-      <div class="auth-side-panel">
+      <div class="d-flex justify-content-between align-items-start mb-4">
         <div>
-          <div class="fs-3 fw-bold">Outlet<span class="fw-light opacity-75">Agro</span></div>
-          <p class="mt-2 small opacity-75">UPA Taman Agroteknologi Universitas Jember</p>
+          <div class="auth-brand">Outlet<span>Agro</span></div>
+          <p class="text-muted small mt-1 mb-0">Masuk ke akun Anda</p>
         </div>
-        <div>
-          <h5 class="fw-semibold mb-2">Sistem Kasir &amp; Pemesanan Terpadu</h5>
-          <p class="small opacity-75 mb-0">Kelola transaksi POS, pesanan belum bayar, katalog produk, rekap harian/bulanan, alokasi setoran, dan kas keuangan secara cepat.</p>
-        </div>
-      </div>
-      <div class="auth-form-panel">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <h4 class="fw-bold mb-1">Selamat Datang</h4>
-            <p class="text-muted small mb-0">Masuk ke akun Outlet Agro Anda</p>
+        <label class="theme-switcher-wrapper" title="Ganti Tema Light/Dark" onclick="toggleTheme()">
+          <div class="theme-switch-pill">
+            <i data-lucide="sun" style="color:#fbbc06"></i>
+            <i data-lucide="moon" style="color:#060c17"></i>
+            <span class="switch-knob"></span>
           </div>
-          <label class="theme-switcher-wrapper" title="Ganti Tema Light/Dark" onclick="toggleTheme()">
-            <div class="theme-switch-pill">
-              <i data-lucide="sun" style="color:#fbbc06"></i>
-              <i data-lucide="moon" style="color:#060c17"></i>
-              <span class="switch-knob"></span>
-            </div>
+        </label>
+      </div>
+
+      <div id="loginError" class="alert alert-danger py-2 small d-none"></div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-medium text-muted">Email</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="nama@email.com" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium text-muted">Password</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan password" required>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="loginRememberMe" checked>
+          <label class="form-check-label small text-muted" for="loginRememberMe">
+            Remember me
           </label>
         </div>
-        <div id="loginError" class="alert alert-danger py-2 small d-none"></div>
-        <form id="loginForm" onsubmit="handleLogin(event)">
-          <div class="mb-3">
-            <label class="form-label fw-medium">Email</label>
-            <input type="email" id="loginEmail" class="form-control" placeholder="asmara.ridlo18@gmail.com" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-medium">Password</label>
-            <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan password..." required>
-          </div>
-          <div class="form-check mb-4">
-            <input class="form-check-input" type="checkbox" id="loginRememberMe" checked>
-            <label class="form-check-label small" for="loginRememberMe">
-              Remember me (tetap masuk selama 30 hari)
-            </label>
-          </div>
-          <button type="submit" id="btnLoginSubmit" class="btn btn-primary w-100 py-2 fw-medium">
-            Masuk
-          </button>
-        </form>
-      </div>
+        <button type="submit" id="btnLoginSubmit" class="btn btn-primary w-100">
+          Masuk
+        </button>
+      </form>
     </div>
+    <div class="auth-footer-note">OutletAgro &middot; @rezkybangga 085942958582</div>
   </div>
 
   <!-- ==================== MAIN APP SHELL (NOBLEUI) ==================== -->
