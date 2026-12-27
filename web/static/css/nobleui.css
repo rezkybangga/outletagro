@@ -59,6 +59,7 @@
 }
 
 * { box-sizing: border-box; }
+.d-none { display: none !important; }
 
 html, body {
   margin: 0;
