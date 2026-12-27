@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="id" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OutletAgro — POS & Order Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/nobleui.css">
+</head>
+<body>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="authScreen" class="auth-wrapper d-none">
+    <div class="auth-card">
+      <div class="auth-side-panel">
+        <div>
+          <div class="fs-3 fw-bold">Outlet<span class="fw-light opacity-75">Agro</span></div>
+          <p class="mt-2 small opacity-75">UPA Taman Agroteknologi Universitas Jember</p>
+        </div>
+        <div>
+          <h5 class="fw-semibold mb-2">Sistem Kasir &amp; Pemesanan Terpadu</h5>
+          <p class="small opacity-75 mb-0">Kelola transaksi POS, pesanan belum bayar, katalog produk, rekap harian/bulanan, alokasi setoran, dan kas keuangan secara cepat.</p>
+        </div>
+      </div>
+      <div class="auth-form-panel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h4 class="fw-bold mb-1">Selamat Datang</h4>
+            <p class="text-muted small mb-0">Masuk ke akun Outlet Agro Anda</p>
+          </div>
+          <label class="theme-switcher-wrapper" title="Ganti Tema Light/Dark" onclick="toggleTheme()">
+            <div class="theme-switch-pill">
+              <i data-lucide="sun" style="color:#fbbc06"></i>
+              <i data-lucide="moon" style="color:#060c17"></i>
+              <span class="switch-knob"></span>
+            </div>
+          </label>
+        </div>
+        <div id="loginError" class="alert alert-danger py-2 small d-none"></div>
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="mb-3">
+            <label class="form-label fw-medium">Email</label>
+            <input type="email" id="loginEmail" class="form-control" placeholder="asmara.ridlo18@gmail.com" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-medium">Password</label>
+            <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan password..." required>
+          </div>
+          <div class="form-check mb-4">
+            <input class="form-check-input" type="checkbox" id="loginRememberMe" checked>
+            <label class="form-check-label small" for="loginRememberMe">
+              Remember me (tetap masuk selama 30 hari)
+            </label>
+          </div>
+          <button type="submit" id="btnLoginSubmit" class="btn btn-primary w-100 py-2 fw-medium">
+            Masuk
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL (NOBLEUI) ==================== -->
+  <div id="appShell" class="main-wrapper d-none">
+    <div class="mobile-backdrop" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- NobleUI Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <a href="#" class="sidebar-brand" onclick="switchView('dashboard'); return false;">
+          Outlet<span>Agro</span>
+        </a>
+        <button class="sidebar-toggler" type="button" title="Lipat / Buka Menu" onclick="toggleSidebarFold()">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+
+      <div class="sidebar-body">
+        <ul class="nav">
+          <li class="nav-category">MAIN</li>
+          <li class="nav-item active" data-view="dashboard">
+            <a class="nav-link" onclick="switchView('dashboard')">
+              <i data-lucide="box" class="link-icon"></i>
+              <span class="link-title">Dashboard</span>
+            </a>
+          </li>
+
+          <li class="nav-category">OPERASIONAL POS</li>
+          <li class="nav-item" data-view="kasir">
+            <a class="nav-link" onclick="switchView('kasir')">
+              <i data-lucide="shopping-cart" class="link-icon"></i>
+              <span class="link-title">Kasir / Transaksi</span>
+            </a>
+          </li>
+          <li class="nav-item" data-view="pending">
+            <a class="nav-link" onclick="switchView('pending')">
+              <i data-lucide="clock" class="link-icon"></i>
+              <span class="link-title">Pesanan Belum Bayar</span>
+              <span class="nav-badge" id="sidebarPendingBadge">0</span>
+            </a>
+          </li>
+          <li class="nav-item" data-view="katalog">
+            <a class="nav-link" onclick="switchView('katalog')">
+              <i data-lucide="package" class="link-icon"></i>
+              <span class="link-title">Katalog Produk</span>
+            </a>
+          </li>
+
+          <li class="nav-category">LAPORAN &amp; REKAP</li>
+          <li class="nav-item" id="navGroupRekap">
+            <a class="nav-link" aria-expanded="true" onclick="toggleSubmenu(this, 'submenuRekap')">
+              <i data-lucide="bar-chart-2" class="link-icon"></i>
+              <span class="link-title">Rekapitulasi</span>
+              <i data-lucide="chevron-down" class="link-arrow"></i>
+            </a>
+            <ul class="sub-menu show" id="submenuRekap">
+              <li><a class="nav-link" data-subview="rekap" onclick="switchView('rekap')">Rekap Harian</a></li>
+              <li><a class="nav-link" data-subview="bulanan" onclick="switchView('bulanan')">Rekap Bulanan</a></li>
+            </ul>
+          </li>
+
+          <li class="nav-category">ADMIN KHUSUS</li>
+          <li class="nav-item" data-view="taktis">
+            <a class="nav-link" onclick="requestAdminView('taktis')">
+              <i data-lucide="lock" class="link-icon"></i>
+              <span class="link-title">Alokasi Setoran</span>
+            </a>
+          </li>
+          <li class="nav-item" data-view="keuangan">
+            <a class="nav-link" onclick="requestAdminView('keuangan')">
+              <i data-lucide="briefcase" class="link-icon"></i>
+              <span class="link-title">Kas Keuangan</span>
+            </a>
+          </li>
+
+          <li class="nav-category">SISTEM</li>
+          <li class="nav-item" data-view="sistem">
+            <a class="nav-link" onclick="switchView('sistem')">
+              <i data-lucide="database" class="link-icon"></i>
+              <span class="link-title">Backup &amp; Printer</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Page Wrapper -->
+    <div class="page-wrapper">
+      <!-- Top Navbar -->
+      <nav class="top-navbar">
+        <div class="d-flex align-items-center gap-3 flex-grow-1">
+          <button class="icon-btn d-lg-none" onclick="toggleMobileSidebar(true)" title="Menu">
+            <i data-lucide="menu" style="width:20px;height:20px"></i>
+          </button>
+          <div class="speedtest-widget" id="speedtestWidget" onclick="runSpeedtest(true)" title="Speedtest Real-Time (klik untuk uji cepat sekarang)">
+            <span class="speed-dot live-pulse" id="speedDot"></span>
+            <span class="speed-live-tag">LIVE</span>
+            <i data-lucide="gauge" style="width:15px;height:15px;color:var(--primary)"></i>
+            <span class="speed-val fw-semibold" id="speedMbps">-- Mbps</span>
+            <span class="speed-sep d-none d-sm-inline">|</span>
+            <span class="speed-ping small text-muted d-none d-sm-inline" id="speedPing">-- ms</span>
+          </div>
+        </div>
+
+        <div class="navbar-actions">
+          <span class="badge badge-soft-success d-none d-xl-inline-flex align-items-center gap-1">
+            <i data-lucide="zap" style="width:12px;height:12px"></i> SQLite Go
+          </span>
+
+          <!-- Theme Switcher -->
+          <div class="theme-switcher-wrapper" onclick="toggleTheme()" title="Switch Light / Dark Mode">
+            <div class="theme-switch-pill">
+              <i data-lucide="sun" style="color:#fbbc06"></i>
+              <i data-lucide="moon" style="color:#7987a1"></i>
+              <span class="switch-knob"></span>
+            </div>
+          </div>
+
+          <!-- Pending Notification Bell -->
+          <button class="icon-btn" onclick="switchView('pending')" title="Pesanan Belum Bayar">
+            <i data-lucide="bell" style="width:19px;height:19px"></i>
+            <span class="indicator-dot" id="notifPendingDot"></span>
+          </button>
+
+          <!-- User Profile Dropdown -->
+          <div class="dropdown">
+            <button class="btn p-0 border-0 d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
+              <div class="avatar-circle" id="userAvatarInitial">A</div>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold small" id="userProfileName">Admin Outlet Agro</div>
+                <div class="text-muted" style="font-size:12px" id="userProfileEmail">asmara.ridlo18@gmail.com</div>
+              </li>
+              <li><a class="dropdown-item small py-2" href="#" onclick="switchView('sistem');return false;"><i data-lucide="settings" class="me-2" style="width:14px;height:14px"></i>Pengaturan &amp; Backup</a></li>
+              <li><a class="dropdown-item small py-2" href="#" onclick="printTestReceipt();return false;"><i data-lucide="printer" class="me-2" style="width:14px;height:14px"></i>Tes Struk Thermal</a></li>
+              <li><hr class="dropdown-divider my-1"></li>
+              <li><a class="dropdown-item small py-2 text-danger" href="#" onclick="handleLogout();return false;"><i data-lucide="log-out" class="me-2" style="width:14px;height:14px"></i>Keluar</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Main Content Views -->
+      <main class="page-content">
+
+        <!-- 1. DASHBOARD VIEW -->
+        <section id="view-dashboard" class="app-view">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Welcome to Dashboard</h4>
+              <p class="text-muted small mb-0">UPA Taman Agroteknologi Universitas Jember — Ringkasan Operasional</p>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="card-title mb-0">Omset Bulan Ini</h6>
+                    <span class="badge badge-soft-primary" id="dashMonthLabel">-</span>
+                  </div>
+                  <h3 class="kpi-value" id="dashMonthOmset">Rp 0</h3>
+                  <div class="small text-success mt-2" id="dashMonthTrx">0 transaksi lunas</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="card-title mb-0">Omset Hari Ini</h6>
+                    <i data-lucide="trending-up" style="width:16px;height:16px;color:var(--success)"></i>
+                  </div>
+                  <h3 class="kpi-value" id="dashDayOmset">Rp 0</h3>
+                  <div class="small text-muted mt-2" id="dashDayBreakdown">Tunai: Rp 0 | QRIS: Rp 0</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="card-title mb-0">Pesanan Belum Bayar</h6>
+                    <i data-lucide="clock" style="width:16px;height:16px;color:var(--warning)"></i>
+                  </div>
+                  <h3 class="kpi-value" id="dashPendingCount">0</h3>
+                  <div class="small text-warning mt-2" id="dashPendingTotal">Tagihan: Rp 0</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="card-title mb-0">Katalog Produk</h6>
+                    <i data-lucide="package" style="width:16px;height:16px;color:var(--info)"></i>
+                  </div>
+                  <h3 class="kpi-value" id="dashProductCount">0</h3>
+                  <div class="small text-muted mt-2">14 Divisi / Kategori aktif</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-lg-8">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="card-title mb-0">Grafik Omset Harian (Bulan Terpilih)</h6>
+                    <span class="small text-muted">Tunai vs QRIS</span>
+                  </div>
+                  <div id="chartDailyRevenue" style="min-height:280px"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title mb-3">Komposisi Divisi / Kategori</h6>
+                  <div id="chartCategoryDonut" style="min-height:280px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="card-title mb-0">Transaksi Terbaru</h6>
+                <button class="btn btn-sm btn-outline-primary" onclick="switchView('rekap')">Lihat Semua Rekap</button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>ID / Tanggal</th>
+                      <th>Pembeli</th>
+                      <th>Item</th>
+                      <th>Status / Metode</th>
+                      <th class="text-end">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashRecentTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. KASIR / INPUT TRANSAKSI VIEW (MODERN POS) -->
+        <section id="view-kasir" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Kasir / Point of Sale</h4>
+              <p class="text-muted small mb-0">Klik produk untuk memasukkan ke keranjang, atau tambahkan item bebas non-katalog</p>
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" onclick="openCustomItemModal()">
+              <i data-lucide="plus-circle" style="width:15px;height:15px"></i> Item Bebas / Non-Katalog
+            </button>
+          </div>
+
+          <div class="pos-layout">
+            <!-- LEFT: PRODUCT PICKER -->
+            <div class="card">
+              <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                  <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-transparent"><i data-lucide="search" style="width:15px;height:15px"></i></span>
+                    <input type="text" id="posCatalogSearch" class="form-control" placeholder="Cari produk cepat (nama atau kategori)..." oninput="renderPosCatalog()">
+                  </div>
+                </div>
+
+                <div id="posCategoryPills" class="pos-cat-pills mb-3"></div>
+                <div id="posProductGrid" class="pos-product-grid"></div>
+              </div>
+            </div>
+
+            <!-- RIGHT: CART & CHECKOUT -->
+            <div class="card pos-cart-panel">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <div class="d-flex align-items-center gap-2">
+                    <i data-lucide="shopping-bag" style="width:18px;height:18px;color:var(--primary)"></i>
+                    <h6 class="card-title mb-0">Keranjang Belanja</h6>
+                    <span class="badge badge-soft-primary" id="posCartCount">0 Item</span>
+                  </div>
+                  <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none" onclick="clearCart()">Kosongkan</button>
+                </div>
+
+                <div id="posCartList" class="pos-cart-list mb-3"></div>
+
+                <div class="border-top pt-3 mb-3">
+                  <div class="row g-2 mb-2">
+                    <div class="col-5">
+                      <label class="form-label small text-muted mb-1">Tanggal</label>
+                      <input type="date" id="txDate" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-7">
+                      <label class="form-label small text-muted mb-1">Nama Pembeli / Pemesan</label>
+                      <input type="text" id="txCustomer" class="form-control form-control-sm" placeholder="Opsional (mis. Bu Siti)">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <input type="text" id="txNote" class="form-control form-control-sm" placeholder="Catatan / alamat pengiriman (opsional)...">
+                  </div>
+
+                  <label class="form-label small text-muted mb-1">Metode Pembayaran</label>
+                  <div class="pos-pay-grid mb-2">
+                    <div class="pos-pay-tile active-tunai" id="tilePayTunai" onclick="selectPosPayment('Tunai')">
+                      <i data-lucide="banknote" style="width:16px;height:16px"></i>
+                      <span>Tunai</span>
+                    </div>
+                    <div class="pos-pay-tile" id="tilePayQRIS" onclick="selectPosPayment('QRIS')">
+                      <i data-lucide="qr-code" style="width:16px;height:16px"></i>
+                      <span>QRIS</span>
+                    </div>
+                    <div class="pos-pay-tile" id="tilePayPending" onclick="selectPosPayment('BELUM_BAYAR')">
+                      <i data-lucide="clock" style="width:16px;height:16px"></i>
+                      <span>Belum Bayar</span>
+                    </div>
+                  </div>
+
+                  <!-- Smart Cash Calculator (Tunai only) -->
+                  <div id="posCashBox" class="pos-cash-box mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <span class="small text-muted">Uang Diterima (Rp)</span>
+                      <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:11px" onclick="setQuickCash('exact')">Pas</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:11px" onclick="setQuickCash(20000)">20k</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:11px" onclick="setQuickCash(50000)">50k</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:11px" onclick="setQuickCash(100000)">100k</button>
+                      </div>
+                    </div>
+                    <input type="number" id="posCashReceived" class="form-control form-control-sm mb-2" min="0" step="500" placeholder="Masukkan nominal uang..." oninput="updateCashChange()">
+                    <div class="d-flex justify-content-between align-items-center small">
+                      <span class="text-muted">Kembalian</span>
+                      <span class="fw-bold text-success" id="posCashChange">Rp 0</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center py-2 px-3 rounded mb-3" style="background:var(--primary-soft)">
+                  <span class="fw-medium">Total Bayar</span>
+                  <h4 class="fw-bold text-primary mb-0" id="posGrandTotal">Rp 0</h4>
+                </div>
+
+                <div class="d-grid gap-2">
+                  <button type="button" id="btnSubmitTxPrint" class="btn btn-primary py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2" onclick="submitPosCheckout(true)">
+                    <i data-lucide="printer" style="width:16px;height:16px"></i> Simpan &amp; Cetak Struk
+                  </button>
+                  <button type="button" id="btnSubmitTx" class="btn btn-outline-primary btn-sm py-2" onclick="submitPosCheckout(false)">
+                    Simpan Transaksi Saja
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. PESANAN BELUM BAYAR VIEW -->
+        <section id="view-pending" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Daftar Antrean Pesanan Belum Lunas</h4>
+              <p class="text-muted small mb-0">Saat dilunasi, pemasukan seketika masuk ke omset tanggal pelunasan.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <input type="text" id="pendingSearch" class="form-control form-control-sm" style="width:220px" placeholder="Cari pemesan / item..." oninput="renderPending()">
+              <span class="badge bg-warning text-dark px-3 py-2" id="pendingCountBadge">0 Pesanan</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>ID / Tgl Pesan</th>
+                      <th>Nama Pemesan</th>
+                      <th>Detail Pesanan</th>
+                      <th class="text-end">Total Tagihan</th>
+                      <th class="text-end">Tindakan Pelunasan</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pendingTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. KATALOG PRODUK HARIAN VIEW -->
+        <section id="view-katalog" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Katalog Produk Harian</h4>
+              <p class="text-muted small mb-0">Kelola daftar produk cepat &amp; kategori divisi untuk form Kasir (urut abjad A-Z)</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" onclick="openCategoryModal()">
+                <i data-lucide="folder-plus" style="width:15px;height:15px"></i> Kategori Baru
+              </button>
+              <button class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" onclick="openAddProductModal()">
+                <i data-lucide="plus" style="width:15px;height:15px"></i> Tambah Produk
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h6 class="card-title mb-0">Katalog Produk Aktif (A-Z)</h6>
+                <input type="text" id="searchKatalog" class="form-control form-control-sm" style="width:240px" placeholder="Cari produk atau kategori..." oninput="renderKatalog()">
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Nama Produk</th>
+                      <th>Kategori</th>
+                      <th>Satuan</th>
+                      <th class="text-end">Harga Satuan</th>
+                      <th class="text-end">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="katalogTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. REKAP HARIAN VIEW -->
+        <section id="view-rekap" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Rekap Harian — <span id="rekapDateLabel" class="text-primary">-</span></h4>
+              <p class="text-muted small mb-0">Ringkasan omset lunas per tanggal yang dipilih di header</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <input type="date" id="rekapDateInput" class="form-control form-control-sm" style="width:150px" onchange="onGlobalDateChange(this.value)">
+              <button class="btn btn-outline-primary btn-sm" onclick="copyRekapText()">Salin Rekap</button>
+              <button class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1" onclick="exportDailyPDF()">
+                <i data-lucide="file-text" style="width:14px;height:14px"></i> Export PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="card">
+                <div class="card-body">
+                  <h6 class="card-title">Total Omset Lunas</h6>
+                  <h3 class="kpi-value text-primary" id="rekapOmsetTotal">Rp 0</h3>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="card">
+                <div class="card-body">
+                  <h6 class="card-title">Total QRIS</h6>
+                  <h3 class="kpi-value text-info" id="rekapQrisTotal">Rp 0</h3>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="card">
+                <div class="card-body">
+                  <h6 class="card-title">Fisik Tunai Kotor</h6>
+                  <h3 class="kpi-value text-success" id="rekapTunaiTotal">Rp 0</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Pemasukan Lunas Per Kategori</h6>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Kategori / Divisi</th>
+                      <th class="text-end">Qty</th>
+                      <th class="text-end">Tunai</th>
+                      <th class="text-end">QRIS</th>
+                      <th class="text-end">Total (Rp)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rekapCategoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Rincian Nota Transaksi Masuk</h6>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Waktu / ID</th>
+                      <th>Pembeli</th>
+                      <th>Keterangan</th>
+                      <th>Rincian Item</th>
+                      <th>Metode</th>
+                      <th class="text-end">Total</th>
+                      <th class="text-end">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rekapTxBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. REKAP BULANAN VIEW -->
+        <section id="view-bulanan" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Rekap Bulanan — <span id="bulananLabel" class="text-primary">-</span></h4>
+              <p class="text-muted small mb-0">Statistik omset, divisi, dan kalender penjualan harian</p>
+            </div>
+            <div class="d-flex gap-2">
+              <input type="month" id="filterMonth" class="form-control form-control-sm" style="width:165px" onchange="renderBulanan()">
+              <button class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1" onclick="exportMonthlyPDF()">
+                <i data-lucide="file-text" style="width:14px;height:14px"></i> Export PDF Bulanan
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Total Omset Bulan Ini</h6>
+                  <h3 class="kpi-value text-primary" id="monthlyTotalOmset">Rp 0</h3>
+                  <div class="small text-muted mt-1" id="monthlyTrxCount">0 Transaksi Lunas</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Pembayaran Tunai</h6>
+                  <h3 class="kpi-value text-success" id="monthlyTotalTunai">Rp 0</h3>
+                  <div class="small text-muted mt-1">Fisik kas masuk</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Pembayaran QRIS</h6>
+                  <h3 class="kpi-value text-info" id="monthlyTotalQris">Rp 0</h3>
+                  <div class="small text-muted mt-1">Masuk rekening</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Rata-rata / Hari</h6>
+                  <h3 class="kpi-value" id="monthlyAvgOmset">Rp 0</h3>
+                  <div class="small text-muted mt-1" id="monthlyActiveDays">0 hari aktif</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Rincian Penjualan Berdasarkan Divisi / Kategori</h6>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Divisi / Kategori</th>
+                      <th class="text-end">Volume (Qty)</th>
+                      <th class="text-end">Tunai (Rp)</th>
+                      <th class="text-end">QRIS (Rp)</th>
+                      <th class="text-end">Total Omset (Rp)</th>
+                      <th class="text-end">Porsi (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="monthlyCatBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Kalender Penjualan Harian (Klik tanggal untuk detail)</h6>
+              <div class="calendar-grid mb-2">
+                <div class="calendar-dow">Minggu</div>
+                <div class="calendar-dow">Senin</div>
+                <div class="calendar-dow">Selasa</div>
+                <div class="calendar-dow">Rabu</div>
+                <div class="calendar-dow">Kamis</div>
+                <div class="calendar-dow">Jumat</div>
+                <div class="calendar-dow">Sabtu</div>
+              </div>
+              <div id="calendarGrid" class="calendar-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. ALOKASI SETORAN KHUSUS (DANA TAKTIS) VIEW -->
+        <section id="view-taktis" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Alokasi Setoran Khusus (Dana Taktis)</h4>
+              <p class="text-muted small mb-0">Centang item tunai yang disisihkan untuk menghitung setoran bersih harian</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <input type="date" id="taktisDateInput" class="form-control form-control-sm" style="width:155px" onchange="renderTaktis()">
+              <span class="badge" id="taktisStatusBadge">BELUM DISETOR</span>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="card"><div class="card-body">
+                <h6 class="card-title">Total Tunai Kotor</h6>
+                <h3 class="kpi-value" id="taktisTunaiKotor">Rp 0</h3>
+              </div></div>
+            </div>
+            <div class="col-md-4">
+              <div class="card"><div class="card-body">
+                <h6 class="card-title">Total Disisihkan</h6>
+                <h3 class="kpi-value text-warning" id="taktisDisisihkan">Rp 0</h3>
+              </div></div>
+            </div>
+            <div class="col-md-4">
+              <div class="card"><div class="card-body">
+                <h6 class="card-title">Setoran Bersih</h6>
+                <h3 class="kpi-value text-success" id="taktisSetoranBersih">Rp 0</h3>
+              </div></div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-body">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h6 class="card-title mb-0">Daftar Item Penjualan Tunai</h6>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-outline-primary btn-sm" onclick="saveTaktisRecord('BELUM_DISETOR')">Simpan Draft</button>
+                  <button class="btn btn-success btn-sm" onclick="saveTaktisRecord('SUDAH_DISETOR')">Tandai Sudah Disetor</button>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th style="width:45px">Pilih</th>
+                      <th>ID Transaksi</th>
+                      <th>Pembeli</th>
+                      <th>Item / Kategori</th>
+                      <th class="text-end">Qty</th>
+                      <th class="text-end">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="taktisItemsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Riwayat Rekap Setoran</h6>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Status</th>
+                      <th>Waktu Setor</th>
+                      <th class="text-end">Tunai Kotor</th>
+                      <th class="text-end">Disisihkan</th>
+                      <th class="text-end">Setoran Bersih</th>
+                    </tr>
+                  </thead>
+                  <tbody id="taktisHistoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. KAS KEUANGAN VIEW -->
+        <section id="view-keuangan" class="app-view d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-1">Kas Keuangan</h4>
+              <p class="text-muted small mb-0">Buku kas operasional (Saldo Awal, Pemasukan / Tambah, Pengeluaran / Kurang)</p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="card px-3 py-2">
+                <span class="small text-muted">Saldo Akhir Saat Ini</span>
+                <h5 class="fw-bold mb-0" id="kasCurrentBalance">Rp 0</h5>
+              </div>
+              <button class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" onclick="openKasModal()">
+                <i data-lucide="plus" style="width:15px;height:15px"></i> Catat Mutasi Kas
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h6 class="card-title mb-0">Riwayat Mutasi Kas Keuangan</h6>
+                <input type="text" id="kasSearch" class="form-control form-control-sm" style="width:240px" placeholder="Cari keterangan..." oninput="renderKeuangan()">
+              </div>
+              <div class="table-responsive" style="max-height:560px;overflow-y:auto">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Tanggal / Jam</th>
+                      <th>Tipe</th>
+                      <th>Keterangan</th>
+                      <th class="text-end">Qty × Harga</th>
+                      <th class="text-end">Nominal</th>
+                      <th class="text-end">Saldo</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="kasTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. BACKUP, RESTORE & PRINTER VIEW -->
+        <section id="view-sistem" class="app-view d-none">
+          <div class="mb-3">
+            <h4 class="fw-bold mb-1">Backup, Restore &amp; Pengaturan Printer</h4>
+            <p class="text-muted small mb-0">Kompatibel 100% dengan format file <code>Backup_Outlet_YYYY-MM-DD.json</code></p>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Backup &amp; Restore Database</h6>
+                  <p class="text-muted small">Unduh seluruh data (Produk, Transaksi, Kas Keuangan, Dana Taktis) dalam format JSON atau pulihkan dari file backup sebelumnya.</p>
+                  <div class="d-flex flex-wrap gap-2 mb-3">
+                    <a href="/api/backup" class="btn btn-primary">Download Backup JSON</a>
+                    <button class="btn btn-outline-primary" onclick="document.getElementById('restoreFileInput').click()">Restore dari JSON</button>
+                    <input type="file" id="restoreFileInput" accept=".json" class="d-none" onchange="handleRestoreFile(event)">
+                  </div>
+                  <div class="small text-muted" id="dbStatsInfo">-</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <h6 class="card-title">Printer Thermal &amp; PIN Admin</h6>
+                  <div class="mb-3">
+                    <label class="form-label fw-medium">Lebar Kertas Struk Thermal (58mm)</label>
+                    <div class="d-flex gap-2">
+                      <select id="rcptWidthSelect" class="form-select" style="max-width:140px" onchange="saveReceiptWidth(this.value)">
+                        <option value="38">38mm</option>
+                        <option value="40">40mm</option>
+                        <option value="42" selected>42mm</option>
+                        <option value="44">44mm</option>
+                        <option value="46">46mm</option>
+                        <option value="48">48mm</option>
+                      </select>
+                      <button class="btn btn-outline-primary" onclick="printTestReceipt()">Tes Cetak Struk</button>
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label fw-medium">Ubah PIN Admin</label>
+                    <div class="d-flex gap-2">
+                      <input type="password" id="newAdminPin" class="form-control" style="max-width:180px" placeholder="PIN baru...">
+                      <button class="btn btn-outline-secondary" onclick="saveNewAdminPin()">Simpan PIN</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="card">
+                <div class="card-body">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                      <h6 class="card-title mb-1">Preview Cetak Struk Printer Thermal</h6>
+                      <p class="text-muted small mb-0">Simulasi tampilan struk sesuai lebar kertas terpilih (<span id="previewWidthLabel">42mm</span>)</p>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="printTestReceipt()">Cetak Tes Struk</button>
+                  </div>
+                  <div class="receipt-preview-stage">
+                    <div id="receiptPreviewPaper" class="receipt-preview-paper"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <footer class="page-footer">
+        <span>Copyright &copy; 2026 <strong>OutletAgro</strong> — UPA Taman Agroteknologi Universitas Jember.</span>
+        <span>@rezkybangga 085942958582</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== PRODUCT ADD/EDIT MODAL ==================== -->
+  <div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="prodFormTitle">Tambah Produk Baru</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="productForm" onsubmit="saveProduct(event)">
+          <div class="modal-body">
+            <input type="hidden" id="prodId">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Nama Produk</label>
+              <input type="text" id="prodName" class="form-control" required placeholder="Misal: Alpukat Lokal">
+            </div>
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label fw-medium mb-0">Kategori / Divisi</label>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="openCategoryModal()">+ Buat Kategori Baru</button>
+              </div>
+              <select id="prodCategory" class="form-select" required></select>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label fw-medium">Satuan</label>
+                <input type="text" id="prodSatuan" class="form-control" value="pcs" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-medium">Harga Satuan (Rp)</label>
+                <input type="number" id="prodPrice" class="form-control" min="0" step="100" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3" id="btnSaveProduct">Simpan Produk</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CATEGORY MANAGER MODAL ==================== -->
+  <div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Kelola &amp; Tambah Kategori Baru</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="categoryForm" onsubmit="saveCategory(event)" class="mb-3">
+            <label class="form-label fw-medium">Nama Kategori / Divisi Baru</label>
+            <div class="input-group">
+              <input type="text" id="newCategoryName" class="form-control" placeholder="Misal: Produk Olahan, Madu..." required>
+              <button type="submit" class="btn btn-primary">+ Tambah</button>
+            </div>
+          </form>
+          <div class="small text-muted fw-medium mb-2">Daftar Kategori Aktif (<span id="catTotalCount">0</span>)</div>
+          <div id="categoryListContainer" class="list-group list-group-flush border rounded" style="max-height:260px;overflow-y:auto"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM ITEM POS MODAL ==================== -->
+  <div class="modal fade" id="customItemModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Tambah Item Bebas / Non-Katalog</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="customItemForm" onsubmit="addCustomItemToCart(event)">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Kategori / Divisi</label>
+              <select id="customItemCategory" class="form-select" required></select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Nama / Detail Item</label>
+              <input type="text" id="customItemDesc" class="form-control" required placeholder="Misal: Sewa Stand / Paket Wisata...">
+            </div>
+            <div class="row g-2">
+              <div class="col-4">
+                <label class="form-label fw-medium">Qty</label>
+                <input type="number" id="customItemQty" class="form-control" value="1" min="0.01" step="any" required>
+              </div>
+              <div class="col-4">
+                <label class="form-label fw-medium">Satuan</label>
+                <input type="text" id="customItemSatuan" class="form-control" value="pcs" required>
+              </div>
+              <div class="col-4">
+                <label class="form-label fw-medium">Harga (Rp)</label>
+                <input type="number" id="customItemPrice" class="form-control" min="0" step="100" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3">+ Masukkan ke Keranjang</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== KAS KEUANGAN MODAL ==================== -->
+  <div class="modal fade" id="kasModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Catat Mutasi Kas Keuangan</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="kasForm" onsubmit="submitKasEntry(event)">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label fw-medium">Tanggal</label>
+              <input type="date" id="kasDate" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Jenis Mutasi</label>
+              <select id="kasType" class="form-select" required>
+                <option value="Kurang">Kurang (Pengeluaran)</option>
+                <option value="Tambah">Tambah (Pemasukan)</option>
+                <option value="Saldo Awal">Saldo Awal</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Keterangan</label>
+              <input type="text" id="kasNote" class="form-control" required placeholder="Misal: Belanja Salak / Dana Keuangan">
+            </div>
+            <div class="row g-2">
+              <div class="col-5">
+                <label class="form-label fw-medium">Qty</label>
+                <input type="number" id="kasQty" class="form-control" value="1" step="any" required>
+              </div>
+              <div class="col-7">
+                <label class="form-label fw-medium">Harga / Nominal (Rp)</label>
+                <input type="number" id="kasPrice" class="form-control" step="any" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary px-3">Simpan Mutasi Kas</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN PIN MODAL ==================== -->
+  <div class="modal fade" id="adminPinModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Akses Khusus Admin</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form onsubmit="submitAdminPin(event)">
+          <div class="modal-body">
+            <p class="small text-muted mb-2">Masukkan PIN admin untuk membuka menu ini.</p>
+            <input type="password" id="adminPinInput" class="form-control" placeholder="PIN Admin..." required autofocus>
+            <div id="adminPinError" class="text-danger small mt-2 d-none"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-sm btn-primary">Buka Akses</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CALENDAR DAY DETAIL MODAL ==================== -->
+  <div class="modal fade" id="calendarDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Rincian Kalender — <span id="modalDetailDateTitle">-</span></h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-4"><div class="p-2 border rounded text-center"><div class="small text-muted">Total Omset</div><div class="fw-bold text-primary" id="modalDayOmset">Rp 0</div></div></div>
+            <div class="col-4"><div class="p-2 border rounded text-center"><div class="small text-muted">Fisik Tunai</div><div class="fw-bold text-success" id="modalDayTunai">Rp 0</div></div></div>
+            <div class="col-4"><div class="p-2 border rounded text-center"><div class="small text-muted">QRIS</div><div class="fw-bold text-info" id="modalDayQris">Rp 0</div></div></div>
+          </div>
+          <h6 class="fw-semibold small text-uppercase text-muted mb-2">Rincian Pemasukan Per Divisi</h6>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered">
+              <thead><tr><th>Divisi</th><th class="text-end">Qty</th><th class="text-end">Tunai</th><th class="text-end">QRIS</th><th class="text-end">Total</th></tr></thead>
+              <tbody id="modalDayDivisiBody"></tbody>
+            </table>
+          </div>
+          <h6 class="fw-semibold small text-uppercase text-muted mb-2">Produk yang Terjual</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered">
+              <thead><tr><th>Nama Produk</th><th>Divisi</th><th class="text-end">Qty</th><th class="text-end">Harga</th><th class="text-end">Subtotal</th><th>Bayar</th></tr></thead>
+              <tbody id="modalDayItemsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-primary" id="btnJumpToRekapHarian">Buka Detail di Rekap Harian</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
+    <div id="appToast" class="toast align-items-center text-bg-primary border-0" role="alert">
+      <div class="d-flex">
+        <div class="toast-body" id="appToastMsg">Berhasil!</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== THERMAL RECEIPT PRINT AREA ==================== -->
+  <div id="thermalReceipt"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

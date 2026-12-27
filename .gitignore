@@ -1,0 +1,16 @@
+# Compiled binaries
+outletagro.exe
+*.exe
+*.bin
+
+# Local SQLite runtime files (seed_backup.json is tracked)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
