@@ -878,94 +878,167 @@ func (s *Store) RestoreBackup(p models.BackupPayload) error {
 		}
 	}
 
-	prodStmt, err := tx.Prepare(s.rebind(`
-		INSERT INTO products (id, name, category, satuan, price)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET name=excluded.name, category=excluded.category, satuan=excluded.satuan, price=excluded.price
-	`))
-	if err != nil {
-		return err
-	}
-	defer prodStmt.Close()
+	// Helper to run multi-row batch inserts
+	const batchSize = 150
+
+	// 1. Products (deduplicated by ID)
+	seenProd := make(map[string]bool)
+	uniqueProds := make([]models.Product, 0, len(p.Products))
 	for _, prod := range p.Products {
-		if _, err := prodStmt.Exec(prod.ID, prod.Name, prod.Category, prod.Satuan, prod.Price); err != nil {
+		if !seenProd[prod.ID] {
+			seenProd[prod.ID] = true
+			uniqueProds = append(uniqueProds, prod)
+		}
+	}
+	for i := 0; i < len(uniqueProds); i += batchSize {
+		end := i + batchSize
+		if end > len(uniqueProds) {
+			end = len(uniqueProds)
+		}
+		chunk := uniqueProds[i:end]
+		var ph []string
+		args := make([]any, 0, len(chunk)*5)
+		for _, prod := range chunk {
+			ph = append(ph, "(?, ?, ?, ?, ?)")
+			args = append(args, prod.ID, prod.Name, prod.Category, prod.Satuan, prod.Price)
+		}
+		q := `INSERT INTO products (id, name, category, satuan, price) VALUES ` + strings.Join(ph, ",") +
+			` ON CONFLICT (id) DO UPDATE SET name=excluded.name, category=excluded.category, satuan=excluded.satuan, price=excluded.price`
+		if _, err := tx.Exec(s.rebind(q), args...); err != nil {
 			return err
 		}
 	}
 
-	txStmt, err := tx.Prepare(s.rebind(`
-		INSERT INTO transactions (id, seq, timestamp, date, order_date, customer, note, status, payment, total, settled_date)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET seq=excluded.seq, timestamp=excluded.timestamp, date=excluded.date, order_date=excluded.order_date,
-			customer=excluded.customer, note=excluded.note, status=excluded.status, payment=excluded.payment, total=excluded.total, settled_date=excluded.settled_date
-	`))
-	if err != nil {
-		return err
+	// 2. Transactions + flatten items (deduplicated by ID)
+	type flatItem struct {
+		txID string
+		idx  int
+		it   models.TransactionItem
 	}
-	defer txStmt.Close()
-
-	itemStmt, err := tx.Prepare(s.rebind(`
-		INSERT INTO transaction_items (transaction_id, item_index, qty, price, total, satuan, category, description)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`))
-	if err != nil {
-		return err
+	seenTx := make(map[string]bool)
+	uniqueTxs := make([]models.Transaction, 0, len(p.Transactions))
+	for _, tr := range p.Transactions {
+		if !seenTx[tr.ID] {
+			seenTx[tr.ID] = true
+			uniqueTxs = append(uniqueTxs, tr)
+		}
 	}
-	defer itemStmt.Close()
+	allItems := make([]flatItem, 0, len(uniqueTxs)*2)
 
-	for i, tr := range p.Transactions {
-		var payVal any
-		if tr.Payment != nil {
-			payVal = *tr.Payment
+	for i := 0; i < len(uniqueTxs); i += batchSize {
+		end := i + batchSize
+		if end > len(uniqueTxs) {
+			end = len(uniqueTxs)
 		}
-		if _, err := txStmt.Exec(tr.ID, i+1, tr.Timestamp, tr.Date, tr.OrderDate, tr.Customer, tr.Note, tr.Status, payVal, tr.Total, tr.SettledDate); err != nil {
-			return err
-		}
-		for idx, it := range tr.Items {
-			if _, err := itemStmt.Exec(tr.ID, idx, it.Qty, it.Price, it.Total, it.Satuan, it.Category, it.Description); err != nil {
-				return err
+		chunk := uniqueTxs[i:end]
+		var ph []string
+		args := make([]any, 0, len(chunk)*11)
+		for offset, tr := range chunk {
+			var payVal any
+			if tr.Payment != nil {
+				payVal = *tr.Payment
+			}
+			ph = append(ph, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+			args = append(args, tr.ID, i+offset+1, tr.Timestamp, tr.Date, tr.OrderDate, tr.Customer, tr.Note, tr.Status, payVal, tr.Total, tr.SettledDate)
+			for idx, it := range tr.Items {
+				allItems = append(allItems, flatItem{txID: tr.ID, idx: idx, it: it})
 			}
 		}
-	}
-
-	dkStmt, err := tx.Prepare(s.rebind(`
-		INSERT INTO dana_keuangan (id, seq, date, time, type, note, qty, price, nominal, running_balance)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET seq=excluded.seq, date=excluded.date, time=excluded.time, type=excluded.type,
-			note=excluded.note, qty=excluded.qty, price=excluded.price, nominal=excluded.nominal, running_balance=excluded.running_balance
-	`))
-	if err != nil {
-		return err
-	}
-	defer dkStmt.Close()
-	for i, e := range p.DanaKeuangan {
-		if _, err := dkStmt.Exec(e.ID, i+1, e.Date, e.Time, e.Type, e.Note, e.Qty, e.Price, e.Nominal, e.RunningBalance); err != nil {
+		q := `INSERT INTO transactions (id, seq, timestamp, date, order_date, customer, note, status, payment, total, settled_date) VALUES ` + strings.Join(ph, ",") +
+			` ON CONFLICT (id) DO UPDATE SET seq=excluded.seq, timestamp=excluded.timestamp, date=excluded.date, order_date=excluded.order_date,
+			  customer=excluded.customer, note=excluded.note, status=excluded.status, payment=excluded.payment, total=excluded.total, settled_date=excluded.settled_date`
+		if _, err := tx.Exec(s.rebind(q), args...); err != nil {
 			return err
 		}
 	}
 
-	dtStmt, err := tx.Prepare(s.rebind(`
-		INSERT INTO dana_taktis_records (date, status_setor, waktu_setor, total_tunai_kotor, total_disisihkan, setoran_bersih, checked_item_ids_json)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (date) DO UPDATE SET status_setor=excluded.status_setor, waktu_setor=excluded.waktu_setor,
-			total_tunai_kotor=excluded.total_tunai_kotor, total_disisihkan=excluded.total_disisihkan,
-			setoran_bersih=excluded.setoran_bersih, checked_item_ids_json=excluded.checked_item_ids_json
-	`))
-	if err != nil {
-		return err
+	// 3. Transaction Items
+	for i := 0; i < len(allItems); i += batchSize {
+		end := i + batchSize
+		if end > len(allItems) {
+			end = len(allItems)
+		}
+		chunk := allItems[i:end]
+		var ph []string
+		args := make([]any, 0, len(chunk)*8)
+		for _, fi := range chunk {
+			ph = append(ph, "(?, ?, ?, ?, ?, ?, ?, ?)")
+			args = append(args, fi.txID, fi.idx, fi.it.Qty, fi.it.Price, fi.it.Total, fi.it.Satuan, fi.it.Category, fi.it.Description)
+		}
+		q := `INSERT INTO transaction_items (transaction_id, item_index, qty, price, total, satuan, category, description) VALUES ` + strings.Join(ph, ",")
+		if _, err := tx.Exec(s.rebind(q), args...); err != nil {
+			return err
+		}
 	}
-	defer dtStmt.Close()
+
+	// 4. Dana Keuangan (deduplicated by ID)
+	seenDK := make(map[string]bool)
+	uniqueDK := make([]models.DanaKeuanganEntry, 0, len(p.DanaKeuangan))
+	for _, e := range p.DanaKeuangan {
+		if !seenDK[e.ID] {
+			seenDK[e.ID] = true
+			uniqueDK = append(uniqueDK, e)
+		}
+	}
+	for i := 0; i < len(uniqueDK); i += batchSize {
+		end := i + batchSize
+		if end > len(uniqueDK) {
+			end = len(uniqueDK)
+		}
+		chunk := uniqueDK[i:end]
+		var ph []string
+		args := make([]any, 0, len(chunk)*10)
+		for offset, e := range chunk {
+			ph = append(ph, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+			args = append(args, e.ID, i+offset+1, e.Date, e.Time, e.Type, e.Note, e.Qty, e.Price, e.Nominal, e.RunningBalance)
+		}
+		q := `INSERT INTO dana_keuangan (id, seq, date, time, type, note, qty, price, nominal, running_balance) VALUES ` + strings.Join(ph, ",") +
+			` ON CONFLICT (id) DO UPDATE SET seq=excluded.seq, date=excluded.date, time=excluded.time, type=excluded.type,
+			  note=excluded.note, qty=excluded.qty, price=excluded.price, nominal=excluded.nominal, running_balance=excluded.running_balance`
+		if _, err := tx.Exec(s.rebind(q), args...); err != nil {
+			return err
+		}
+	}
+
+	// 5. Dana Taktis Records (deduplicated by date)
+	type dtEntry struct {
+		key string
+		rec models.DanaTaktisRecord
+	}
+	seenDT := make(map[string]bool)
+	dtList := make([]dtEntry, 0, len(p.DanaTaktisRecords))
 	for k, r := range p.DanaTaktisRecords {
 		key := r.Date
 		if key == "" {
 			key = k
 		}
-		ids := r.CheckedItemIDs
-		if ids == nil {
-			ids = []string{}
+		if !seenDT[key] {
+			seenDT[key] = true
+			dtList = append(dtList, dtEntry{key: key, rec: r})
 		}
-		idsBytes, _ := json.Marshal(ids)
-		if _, err := dtStmt.Exec(key, r.StatusSetor, r.WaktuSetor, r.TotalTunaiKotor, r.TotalDisisihkan, r.SetoranBersih, string(idsBytes)); err != nil {
+	}
+	for i := 0; i < len(dtList); i += batchSize {
+		end := i + batchSize
+		if end > len(dtList) {
+			end = len(dtList)
+		}
+		chunk := dtList[i:end]
+		var ph []string
+		args := make([]any, 0, len(chunk)*7)
+		for _, item := range chunk {
+			ids := item.rec.CheckedItemIDs
+			if ids == nil {
+				ids = []string{}
+			}
+			idsBytes, _ := json.Marshal(ids)
+			ph = append(ph, "(?, ?, ?, ?, ?, ?, ?)")
+			args = append(args, item.key, item.rec.StatusSetor, item.rec.WaktuSetor, item.rec.TotalTunaiKotor, item.rec.TotalDisisihkan, item.rec.SetoranBersih, string(idsBytes))
+		}
+		q := `INSERT INTO dana_taktis_records (date, status_setor, waktu_setor, total_tunai_kotor, total_disisihkan, setoran_bersih, checked_item_ids_json) VALUES ` + strings.Join(ph, ",") +
+			` ON CONFLICT (date) DO UPDATE SET status_setor=excluded.status_setor, waktu_setor=excluded.waktu_setor,
+			  total_tunai_kotor=excluded.total_tunai_kotor, total_disisihkan=excluded.total_disisihkan,
+			  setoran_bersih=excluded.setoran_bersih, checked_item_ids_json=excluded.checked_item_ids_json`
+		if _, err := tx.Exec(s.rebind(q), args...); err != nil {
 			return err
 		}
 	}
