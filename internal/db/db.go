@@ -167,6 +167,7 @@ func (s *Store) seedDefaultsBytes(seedRaw []byte) error {
 
 	defaults := map[string]string{
 		"receipt_width": "42",
+		"receipt_theme": "standard",
 		"admin_pin":     "asdf",
 	}
 	for k, v := range defaults {

@@ -900,9 +900,16 @@
                   <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                     <div>
                       <h6 class="card-title mb-1">Preview Cetak Struk Printer Thermal</h6>
-                      <p class="text-muted small mb-0">Simulasi tampilan struk sesuai lebar kertas terpilih (<span id="previewWidthLabel">42mm</span>)</p>
+                      <p class="text-muted small mb-0">Pilih tema struk dan lihat simulasi sesuai lebar kertas (<span id="previewWidthLabel">42mm</span> &middot; Tema: <strong id="previewThemeLabel">Standard</strong>)</p>
                     </div>
-                    <button class="btn btn-primary btn-sm" onclick="printTestReceipt()">Cetak Tes Struk</button>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <div class="btn-group btn-group-sm" role="group" aria-label="Pilih Tema Struk">
+                        <button type="button" class="btn btn-primary" id="btnThemeStandard" onclick="selectReceiptTheme('standard')">Standard</button>
+                        <button type="button" class="btn btn-outline-primary" id="btnThemeModern" onclick="selectReceiptTheme('modern')">Modern</button>
+                        <button type="button" class="btn btn-outline-primary" id="btnThemePro" onclick="selectReceiptTheme('pro')">Pro</button>
+                      </div>
+                      <button class="btn btn-dark btn-sm" onclick="printTestReceipt()">Cetak Tes Struk</button>
+                    </div>
                   </div>
                   <div class="receipt-preview-stage">
                     <div id="receiptPreviewPaper" class="receipt-preview-paper"></div>

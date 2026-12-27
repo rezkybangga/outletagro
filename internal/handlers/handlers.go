@@ -175,6 +175,7 @@ func (s *Server) Bootstrap(c *gin.Context) {
 		"categories": categories,
 		"settings": gin.H{
 			"receiptWidth": s.Store.GetSetting("receipt_width", "42"),
+			"receiptTheme": s.Store.GetSetting("receipt_theme", "standard"),
 		},
 		"products":          products,
 		"transactions":      txs,
@@ -365,6 +366,7 @@ func (s *Server) VerifyAdminPIN(c *gin.Context) {
 func (s *Server) UpdateSettings(c *gin.Context) {
 	var req struct {
 		ReceiptWidth string `json:"receiptWidth"`
+		ReceiptTheme string `json:"receiptTheme"`
 		AdminPIN     string `json:"adminPin"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -374,11 +376,15 @@ func (s *Server) UpdateSettings(c *gin.Context) {
 	if req.ReceiptWidth != "" {
 		_ = s.Store.SetSetting("receipt_width", req.ReceiptWidth)
 	}
+	if req.ReceiptTheme == "standard" || req.ReceiptTheme == "modern" || req.ReceiptTheme == "pro" {
+		_ = s.Store.SetSetting("receipt_theme", req.ReceiptTheme)
+	}
 	if strings.TrimSpace(req.AdminPIN) != "" {
 		_ = s.Store.SetSetting("admin_pin", strings.TrimSpace(req.AdminPIN))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"receiptWidth": s.Store.GetSetting("receipt_width", "42"),
+		"receiptTheme": s.Store.GetSetting("receipt_theme", "standard"),
 	})
 }
 

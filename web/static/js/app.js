@@ -7,7 +7,7 @@ const state = {
   danaKeuangan: [],
   danaTaktisRecords: {},
   users: [],
-  settings: { receiptWidth: '42' },
+  settings: { receiptWidth: '42', receiptTheme: 'standard' },
   currentView: 'dashboard',
   selectedDate: new Date().toISOString().slice(0, 10),
   selectedMonth: new Date().toISOString().slice(0, 7),
@@ -252,7 +252,8 @@ async function loadBootstrap() {
   state.danaKeuangan = data.danaKeuangan || [];
   state.danaTaktisRecords = data.danaTaktisRecords || {};
   state.users = data.users || [];
-  state.settings = data.settings || { receiptWidth: '42' };
+  state.settings = data.settings || { receiptWidth: '42', receiptTheme: 'standard' };
+  if (!state.settings.receiptTheme) state.settings.receiptTheme = 'standard';
 
   document.documentElement.style.setProperty('--rcpt-w', `${state.settings.receiptWidth || '42'}mm`);
   document.getElementById('rcptWidthSelect').value = state.settings.receiptWidth || '42';
@@ -1484,51 +1485,154 @@ function renderSistem() {
 
 function buildReceiptHtml(tx, isTest = false) {
   const widthVal = document.getElementById('rcptWidthSelect')?.value || state.settings.receiptWidth || '42';
-  if (isTest || !tx) {
-    const sampleItems = [
+  const theme = state.settings.receiptTheme || 'standard';
+
+  const data = (isTest || !tx) ? {
+    id: `TRX-PREVIEW`,
+    date: new Date().toISOString().slice(0, 10),
+    timestamp: '10.00',
+    customer: 'Contoh Pelanggan',
+    statusText: 'Tunai',
+    total: 47000,
+    items: [
       { description: 'Alpukat Lokal', qty: 1.5, satuan: 'kg', price: 18000, total: 27000 },
       { description: 'Buah Potong', qty: 2, satuan: 'thinwall', price: 10000, total: 20000 },
-    ];
-    const itemsHtml = sampleItems.map(i =>
-      `<div>${esc(i.description)}</div><div style="display:flex;justify-content:space-between"><span>${fmtQty(i.qty)} ${esc(i.satuan)} x ${fmtRp(i.price)}</span><span>${fmtRp(i.total)}</span></div>`
-    ).join('');
+    ],
+  } : {
+    id: tx.id,
+    date: tx.date,
+    timestamp: tx.timestamp,
+    customer: tx.customer || '-',
+    statusText: tx.status === 'LUNAS' ? (tx.payment || 'LUNAS') : 'BELUM BAYAR',
+    total: tx.total,
+    items: tx.items || [],
+  };
+
+  const totalItems = data.items.length;
+
+  // THEME 2: MODERN
+  if (theme === 'modern') {
+    const itemsHtml = data.items.map(i => `
+      <div style="padding:3px 0;border-bottom:1px dotted #999">
+        <div style="font-weight:bold;font-size:10.5px">${esc(i.description)}</div>
+        <div style="display:flex;justify-content:space-between;font-size:9.5px">
+          <span>${fmtQty(i.qty)} ${esc(i.satuan)} x ${fmtRp(i.price)}</span>
+          <span style="font-weight:bold">${fmtRp(i.total)}</span>
+        </div>
+      </div>
+    `).join('');
     return `
-      <div style="text-align:center;font-weight:bold">OUTLET AGRO</div>
-      <div style="text-align:center;font-size:9px">UPA Taman Agroteknologi UNEJ</div>
-      <div style="border-top:1px dashed #000;margin:4px 0"></div>
-      <div>ID: TRX-PREVIEW (${esc(widthVal)}mm)</div>
-      <div>Tgl: ${esc(new Date().toISOString().slice(0, 10))} 10.00</div>
-      <div>Pembeli: Contoh Pelanggan</div>
-      <div>Status: Tunai</div>
-      <div style="border-top:1px dashed #000;margin:4px 0"></div>
-      ${itemsHtml}
-      <div style="border-top:1px dashed #000;margin:4px 0"></div>
-      <div style="display:flex;justify-content:space-between;font-weight:bold"><span>TOTAL</span><span>Rp 47.000</span></div>
-      <div style="border-top:1px dashed #000;margin:4px 0"></div>
-      <div style="text-align:center;margin-top:4px;font-size:9px">Terima kasih atas kunjungan Anda</div>
-      <div style="text-align:center;margin-top:2px;font-size:9px;font-weight:bold">@rezkybangga 085942958582</div>
+      <div style="font-family:Arial,Helvetica,sans-serif;color:#000">
+        <div style="background:#000;color:#fff;text-align:center;padding:6px 4px;border-radius:3px">
+          <div style="font-weight:900;font-size:13px;letter-spacing:1px">OUTLET AGRO</div>
+          <div style="font-size:8.5px;opacity:0.9">UPA Taman Agroteknologi UNEJ</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px;font-size:9.5px">
+          <span><strong>${esc(data.id)}</strong></span>
+          <span style="border:1px solid #000;padding:1px 5px;border-radius:10px;font-weight:bold;font-size:8.5px">${esc(data.statusText.toUpperCase())}</span>
+        </div>
+        <div style="font-size:9px;margin-bottom:5px;padding-bottom:4px;border-bottom:1.5px solid #000">
+          <div>Tgl: ${esc(data.date)} ${esc(data.timestamp)} (${esc(widthVal)}mm)</div>
+          <div>Pembeli: ${esc(data.customer)}</div>
+        </div>
+        ${itemsHtml}
+        <div style="margin-top:6px;padding:5px 6px;border:1.5px solid #000;border-radius:3px;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:10px;font-weight:bold">TOTAL BAYAR</span>
+          <span style="font-size:12px;font-weight:900">${fmtRp(data.total)}</span>
+        </div>
+        <div style="text-align:center;margin-top:7px;font-size:8.5px">Terima kasih atas kunjungan Anda</div>
+        <div style="text-align:center;margin-top:2px;font-size:9px;font-weight:bold">@rezkybangga 085942958582</div>
+      </div>
     `;
   }
 
-  const itemsHtml = (tx.items || []).map(i =>
+  // THEME 3: PRO
+  if (theme === 'pro') {
+    const rowsHtml = data.items.map(i => `
+      <tr>
+        <td style="padding:3px 2px 3px 0;vertical-align:top;border-bottom:1px dotted #aaa">
+          <div style="font-weight:bold">${esc(i.description)}</div>
+          <div style="font-size:8.5px">${fmtQty(i.qty)} ${esc(i.satuan)} @${fmtRp(i.price)}</div>
+        </td>
+        <td style="padding:3px 0;text-align:right;vertical-align:top;font-weight:bold;white-space:nowrap;border-bottom:1px dotted #aaa">${fmtRp(i.total)}</td>
+      </tr>
+    `).join('');
+    return `
+      <div style="font-family:'Courier New',monospace;color:#000">
+        <div style="border-top:2px solid #000;border-bottom:2px solid #000;padding:4px 0;text-align:center">
+          <div style="font-weight:bold;font-size:12px;letter-spacing:1.2px">=== OUTLET AGRO ===</div>
+          <div style="font-size:8.5px">UPA TAMAN AGROTEKNOLOGI UNEJ</div>
+          <div style="font-size:8px;margin-top:1px">STRUK RESMI TRANSAKSI</div>
+        </div>
+        <div style="margin:5px 0;font-size:9px;line-height:1.4">
+          <div style="display:flex;justify-content:space-between"><span>NO NOTA</span><strong>${esc(data.id)}</strong></div>
+          <div style="display:flex;justify-content:space-between"><span>TANGGAL</span><span>${esc(data.date)} ${esc(data.timestamp)}</span></div>
+          <div style="display:flex;justify-content:space-between"><span>PEMBELI</span><span>${esc(data.customer)}</span></div>
+          <div style="display:flex;justify-content:space-between"><span>METODE</span><strong>${esc(data.statusText.toUpperCase())}</strong></div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:9.5px;margin-top:3px">
+          <thead>
+            <tr style="border-top:1.5px solid #000;border-bottom:1.5px solid #000">
+              <th style="text-align:left;padding:2px 0;font-size:8.5px">ITEM / RINCIAN</th>
+              <th style="text-align:right;padding:2px 0;font-size:8.5px">SUBTOTAL</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="margin-top:5px;font-size:9px;display:flex;justify-content:space-between">
+          <span>JUMLAH ITEM</span><span>${totalItems} item</span>
+        </div>
+        <div style="margin-top:4px;background:#000;color:#fff;padding:5px 6px;display:flex;justify-content:space-between;font-weight:bold;font-size:11px">
+          <span>GRAND TOTAL</span><span>${fmtRp(data.total)}</span>
+        </div>
+        <div style="text-align:center;margin-top:6px;padding:3px 0;border-top:1px dashed #000;border-bottom:1px dashed #000;font-size:8.5px;letter-spacing:1.5px">
+          * ${esc(data.id)} *
+        </div>
+        <div style="text-align:center;margin-top:5px;font-size:8.5px">Terima kasih atas kepercayaan Anda</div>
+        <div style="text-align:center;margin-top:2px;font-size:9px;font-weight:bold">@rezkybangga 085942958582</div>
+      </div>
+    `;
+  }
+
+  // THEME 1: STANDARD (Default Classic Thermal)
+  const itemsHtml = data.items.map(i =>
     `<div>${esc(i.description)}</div><div style="display:flex;justify-content:space-between"><span>${fmtQty(i.qty)} ${esc(i.satuan)} x ${fmtRp(i.price)}</span><span>${fmtRp(i.total)}</span></div>`
   ).join('');
   return `
     <div style="text-align:center;font-weight:bold">OUTLET AGRO</div>
     <div style="text-align:center;font-size:9px">UPA Taman Agroteknologi UNEJ</div>
     <div style="border-top:1px dashed #000;margin:4px 0"></div>
-    <div>ID: ${esc(tx.id)}</div>
-    <div>Tgl: ${esc(tx.date)} ${esc(tx.timestamp)}</div>
-    <div>Pembeli: ${esc(tx.customer || '-')}</div>
-    <div>Status: ${esc(tx.status === 'LUNAS' ? (tx.payment || 'LUNAS') : 'BELUM BAYAR')}</div>
+    <div>ID: ${esc(data.id)} (${esc(widthVal)}mm)</div>
+    <div>Tgl: ${esc(data.date)} ${esc(data.timestamp)}</div>
+    <div>Pembeli: ${esc(data.customer)}</div>
+    <div>Status: ${esc(data.statusText)}</div>
     <div style="border-top:1px dashed #000;margin:4px 0"></div>
     ${itemsHtml}
     <div style="border-top:1px dashed #000;margin:4px 0"></div>
-    <div style="display:flex;justify-content:space-between;font-weight:bold"><span>TOTAL</span><span>${fmtRp(tx.total)}</span></div>
+    <div style="display:flex;justify-content:space-between;font-weight:bold"><span>TOTAL</span><span>${fmtRp(data.total)}</span></div>
     <div style="border-top:1px dashed #000;margin:4px 0"></div>
     <div style="text-align:center;margin-top:4px;font-size:9px">Terima kasih atas kunjungan Anda</div>
     <div style="text-align:center;margin-top:2px;font-size:9px;font-weight:bold">@rezkybangga 085942958582</div>
   `;
+}
+
+function updateReceiptThemeButtons() {
+  const theme = state.settings.receiptTheme || 'standard';
+  const map = { standard: 'btnThemeStandard', modern: 'btnThemeModern', pro: 'btnThemePro' };
+  Object.entries(map).forEach(([k, id]) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.className = `btn ${theme === k ? 'btn-primary' : 'btn-outline-primary'}`;
+  });
+  const lbl = document.getElementById('previewThemeLabel');
+  if (lbl) lbl.textContent = theme.charAt(0).toUpperCase() + theme.slice(1);
+}
+
+async function selectReceiptTheme(theme) {
+  state.settings.receiptTheme = theme;
+  updateReceiptThemeButtons();
+  renderReceiptPreview();
+  await apiFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ receiptTheme: theme }) }).catch(() => {});
+  showToast(`Tema struk diubah ke ${theme.toUpperCase()}`, 'primary');
 }
 
 function renderReceiptPreview() {
@@ -1536,6 +1640,7 @@ function renderReceiptPreview() {
   const lbl = document.getElementById('previewWidthLabel');
   const w = document.getElementById('rcptWidthSelect')?.value || state.settings.receiptWidth || '42';
   if (lbl) lbl.textContent = `${w}mm`;
+  updateReceiptThemeButtons();
   if (paper) paper.innerHTML = buildReceiptHtml(null, true);
 }
 
