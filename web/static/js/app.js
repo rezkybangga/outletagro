@@ -826,20 +826,41 @@ function renderPending() {
   }).join('') || `<tr><td colspan="5" class="text-center text-muted py-4">Tidak ada pesanan belum bayar.</td></tr>`;
 }
 
-async function settleOrder(id, payment) {
-  const today = new Date().toISOString().slice(0, 10);
+function settleOrder(id, payment) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  document.getElementById('settleTxId').value = tx.id;
+  document.getElementById('settleTxLabel').textContent = tx.id;
+  document.getElementById('settleCustomerLabel').textContent = tx.customer || '-';
+  document.getElementById('settleTotalLabel').textContent = fmtRp(tx.total);
+  document.getElementById('settlePaymentSelect').value = payment === 'QRIS' ? 'QRIS' : 'Tunai';
+  document.getElementById('settleDateInput').value = new Date().toISOString().slice(0, 10);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('settleModal')).show();
+}
+
+async function confirmSettleOrder(e) {
+  e.preventDefault();
+  const id = document.getElementById('settleTxId').value;
+  const payment = document.getElementById('settlePaymentSelect').value;
+  const settledDate = document.getElementById('settleDateInput').value || new Date().toISOString().slice(0, 10);
+  const btn = document.getElementById('btnConfirmSettle');
+  btn.disabled = true;
   try {
     const updated = await apiFetch(`/api/transactions/${encodeURIComponent(id)}/settle`, {
       method: 'POST',
-      body: JSON.stringify({ payment, settledDate: today }),
+      body: JSON.stringify({ payment, settledDate }),
     });
     const idx = state.transactions.findIndex(t => t.id === id);
     if (idx >= 0) state.transactions[idx] = updated;
+    bootstrap.Modal.getInstance(document.getElementById('settleModal'))?.hide();
     updatePendingBadges();
+    onGlobalDateChange(settledDate);
     renderPending();
-    showToast(`Pesanan ${id} dilunasi via ${payment}!`, 'success');
+    showToast(`Pesanan ${id} dilunasi (${payment}) → masuk Rekap Harian ${settledDate}!`, 'success');
   } catch (err) {
     showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
   }
 }
 
